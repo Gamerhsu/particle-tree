@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>奢華版互動粒子聖誕樹 (體感控制版)</title>
+    <!-- Import Luxurious Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Helvetica Neue', sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        
+        /* --- RWD Title Styles --- */
+        #title-container {
+            position: absolute;
+            top: 10%;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            z-index: 5;
+            pointer-events: none;
+            user-select: none;
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 2.5s ease-out, transform 2.5s ease-out;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+        #title-container.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .luxury-text {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: clamp(2.5rem, 8vw, 5rem);
+            font-weight: 700;
+            letter-spacing: 5px;
+            line-height: 1.2;
+            background: linear-gradient(to bottom, #cfc09f 22%, #d4af37 24%, #c5a028 26%, #d4af37 27%, #eedd99 40%, #d4af37 78%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 15px rgba(212, 175, 55, 0.4));
+        }
+        .luxury-subtext {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: clamp(0.8rem, 2vw, 1.2rem);
+            letter-spacing: clamp(3px, 1vw, 8px);
+            color: #cfc09f;
+            margin-top: 10px;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+            opacity: 0.8;
+        }
+
+        /* --- Blessing Message Popup --- */
+        #blessing-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            text-align: center;
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease-in, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            width: 90%;
+        }
+        #blessing-container.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .blessing-main {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            color: #ffffff;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8), 0 0 40px rgba(255, 100, 0, 0.5);
+            margin-bottom: 10px;
+        }
+        .blessing-sub {
+            font-family: 'Noto Serif TC', serif;
+            font-size: clamp(1rem, 3vw, 1.8rem);
+            color: #ffecd2;
+            letter-spacing: 5px;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+            font-weight: 600;
+        }
+
+        /* --- UI & Camera Controls --- */
+        #ui-layer {
+            position: absolute;
+            bottom: 30px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            z-index: 30;
+            pointer-events: none;
+        }
+        
+        .controls-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        .instruction {
+            color: rgba(255, 239, 196, 0.8);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 12px;
+            background: rgba(20, 10, 5, 0.6);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            backdrop-filter: blur(5px);
+            transition: all 0.3s;
+        }
+
+        /* Camera Button Style */
+        .camera-btn {
+            background: rgba(20, 10, 5, 0.8);
+            color: #d4af37;
+            border: 1px solid #d4af37;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-family: 'Cinzel Decorative', cursive;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+        .camera-btn:hover {
+            background: rgba(212, 175, 55, 0.2);
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.5);
+        }
+        .camera-btn.active {
+            background: rgba(212, 175, 55, 0.8);
+            color: #000;
+        }
+
+        /* Camera Preview */
+        #camera-preview {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            background: #000;
+            border: 2px solid #d4af37;
+            border-radius: 8px;
+            z-index: 40;
+            overflow: hidden;
+            display: none;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+        #webcam-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+        .gesture-status {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            right: 5px;
+            color: #fff;
+            background: rgba(0,0,0,0.6);
+            padding: 4px;
+            font-size: 11px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            text-align: center;
+            line-height: 1.4;
+        }
+        
+        .close-preview-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 20px;
+            height: 20px;
+            background: red;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 12px;
+            cursor: pointer;
+            z-index: 50;
+            display: none;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #d4af37;
+            font-size: 14px;
+            letter-spacing: 4px;
+            transition: opacity 0.8s;
+            text-transform: uppercase;
+            text-align: center;
+            width: 100%;
+        }
+        
+        .lil-gui { 
+            --background-color: rgba(10, 10, 10, 0.8);
+            --text-color: #e0e0e0;
+            --title-background-color: #2a2a2a;
+            --widget-color: #444;
+            --hover-color: #555;
+            --focus-color: #666;
+            --number-color: #d4af37;
+            --string-color: #a2c4c9;
+        }
+
+        @media (max-width: 600px) {
+            #camera-preview {
+                bottom: auto;
+                top: 20px;
+                right: 20px;
+                width: 120px;
+                height: 90px;
+            }
+            #ui-layer { bottom: 20px; }
+            .camera-btn { padding: 8px 16px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">正在載入奢華體驗...</div>
+    
+    <!-- Title Section -->
+    <div id="title-container">
+        <div class="luxury-text">MERRY CHRISTMAS</div>
+        <div class="luxury-subtext">WISHING YOU JOY & PEACE</div>
+    </div>
+
+    <!-- Blessing Popup -->
+    <div id="blessing-container">
+        <div class="blessing-main" id="blessing-en">JOY</div>
+        <div class="blessing-sub" id="blessing-zh">喜樂滿溢</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <div class="controls-container">
+            <div class="instruction">長按畫面 或 使用體感控制</div>
+            <button id="camera-btn" class="camera-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                開啟體感控制
+            </button>
+        </div>
+    </div>
+
+    <!-- Camera Preview -->
+    <div id="camera-preview">
+        <button class="close-preview-btn" id="force-close-cam">X</button>
+        <video id="webcam-video" autoplay playsinline muted></video>
+        <div class="gesture-status" id="gesture-status">等待偵測...</div>
+        <canvas id="output-canvas" style="display:none;"></canvas>
+    </div>
+
+    <!-- Import Map for Three.js & lil-gui -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+                "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.esm.min.js"
+            }
+        }
+    </script>
+    
+    <!-- MediaPipe Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        import GUI from 'lil-gui';
+
+        // --- Configuration ---
+        const CONFIG = {
+            orbCount: 1000,
+            diamondCount: 1500,
+            snowCount: 600,
+            treeHeight: 11,
+            treeRadius: 5.5,
+            orbSize: 0.22, 
+            explosionForce: 0.48,
+            returnSpeed: 0.03,
+            autoRotateSpeed: 0.8,
+            snowSpeed: 0.02,
+            bloomStrength: 0.85,
+            exposure: 0.75,
+            ambientIntensity: 0.5,
+            mainLightIntensity: 200,
+            rotationSensitivity: 2.0
+        };
+
+        const PALETTE = [0xffd700, 0xd40000, 0x008000, 0xc0c0c0]; 
+        
+        const BLESSINGS = [
+            { en: "PEACE & LOVE", zh: "平安喜樂" },
+            { en: "WARM WISHES", zh: "溫馨祝福" },
+            { en: "JOY TO YOU", zh: "喜悅相隨" },
+            { en: "STAY GOLDEN", zh: "閃耀奪目" },
+            { en: "MAGIC MOMENT", zh: "奇蹟時刻" },
+            { en: "HAPPY HOLIDAYS", zh: "佳節愉快" },
+            { en: "DREAM BIG", zh: "美夢成真" },
+            { en: "GOOD VIBES", zh: "美好氛圍" },
+            { en: "ETERNAL JOY", zh: "永恆喜悅" }
+        ];
+
+        // --- Variables ---
+        let scene, camera, renderer, composer, controls, bloomPass;
+        let ambientLight, mainLight;
+        let orbMesh, diamondMesh, starMesh, starLight, snowMesh;
+        let dummy = new THREE.Object3D();
+        
+        let orbs = [];
+        let diamonds = [];
+        let snowFlakes = [];
+        
+        let isExploded = false;
+        let time = 0;
+        let handControlsActive = false;
+        let targetRotationSpeed = CONFIG.autoRotateSpeed;
+
+        // --- Initialization ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // 1. Scene
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x050505, 0.02);
+
+            // 2. Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4, 22);
+            
+            // 3. Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = CONFIG.exposure;
+            container.appendChild(renderer.domElement);
+
+            // Environment
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+            // 4. Lighting
+            ambientLight = new THREE.AmbientLight(0xffffff, CONFIG.ambientIntensity);
+            scene.add(ambientLight);
+
+            mainLight = new THREE.PointLight(0xffd700, CONFIG.mainLightIntensity, 60);
+            mainLight.position.set(10, 10, 10);
+            scene.add(mainLight);
+
+            const rimLight = new THREE.SpotLight(0x4455ff, 300);
+            rimLight.position.set(-15, 5, -5);
+            rimLight.lookAt(0, 5, 0);
+            scene.add(rimLight);
+
+            const bottomFill = new THREE.PointLight(0xff0000, 80, 40);
+            bottomFill.position.set(0, -10, 5);
+            scene.add(bottomFill);
+
+            // 5. Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = CONFIG.autoRotateSpeed;
+            controls.enablePan = false;
+            controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+            // 6. Generate Objects
+            regenerateScene();
+
+            // 7. Post Processing
+            const renderScene = new RenderPass(scene, camera);
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = CONFIG.bloomThreshold;
+            bloomPass.strength = CONFIG.bloomStrength;
+            bloomPass.radius = CONFIG.bloomRadius;
+
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // 8. GUI Setup
+            setupGUI();
+
+            // 9. Events
+            window.addEventListener('resize', onWindowResize);
+            
+            // Mouse Interaction
+            const handleStart = () => { 
+                if(!handControlsActive) { 
+                    triggerExplosion(true);
+                }
+            };
+            const handleEnd = () => { 
+                if(!handControlsActive) {
+                    triggerExplosion(false);
+                }
+            };
+
+            document.addEventListener('mousedown', handleStart);
+            document.addEventListener('mouseup', handleEnd);
+            document.addEventListener('touchstart', (e) => { 
+                if(e.target.closest('button')) return;
+                e.preventDefault(); 
+                handleStart(); 
+            }, {passive: false});
+            document.addEventListener('touchend', handleEnd);
+
+            // Camera Button
+            document.getElementById('camera-btn').addEventListener('click', toggleCamera);
+            document.getElementById('force-close-cam').addEventListener('click', stopCamera);
+
+            // UI Transitions
+            document.getElementById('loading').style.opacity = 0;
+            setTimeout(() => {
+                document.getElementById('title-container').classList.add('visible');
+            }, 500);
+            
+            animate();
+        }
+
+        // --- Logic Handlers ---
+        function triggerExplosion(active) {
+            if (active && !isExploded) {
+                isExploded = true;
+                controls.autoRotate = false;
+                showRandomBlessing();
+            } else if (!active && isExploded) {
+                isExploded = false;
+                controls.autoRotate = true;
+                hideBlessing();
+            }
+        }
+
+        function showRandomBlessing() {
+            const blessing = BLESSINGS[Math.floor(Math.random() * BLESSINGS.length)];
+            document.getElementById('blessing-en').textContent = blessing.en;
+            document.getElementById('blessing-zh').textContent = blessing.zh;
+            document.getElementById('title-container').style.opacity = '0';
+            document.getElementById('blessing-container').classList.add('active');
+        }
+
+        function hideBlessing() {
+            document.getElementById('blessing-container').classList.remove('active');
+            document.getElementById('title-container').style.opacity = '1';
+        }
+
+        // --- MediaPipe Hand Tracking ---
+        let hands;
+        let cameraStream;
+        let isCameraActive = false;
+
+        function stopCamera() {
+            const btn = document.getElementById('camera-btn');
+            const preview = document.getElementById('camera-preview');
+            const videoElement = document.getElementById('webcam-video');
+            const forceCloseBtn = document.getElementById('force-close-cam');
+
+            if (cameraStream) {
+                const stream = videoElement.srcObject;
+                if(stream) {
+                    const tracks = stream.getTracks();
+                    tracks.forEach(track => track.stop());
+                }
+                videoElement.srcObject = null;
+            }
+            preview.style.display = "none";
+            forceCloseBtn.style.display = "none";
+            isCameraActive = false;
+            handControlsActive = false;
+            btn.classList.remove('active');
+            btn.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                開啟體感控制
+            `;
+            
+            triggerExplosion(false);
+            controls.autoRotateSpeed = CONFIG.autoRotateSpeed;
+        }
+
+        async function toggleCamera() {
+            const btn = document.getElementById('camera-btn');
+            const preview = document.getElementById('camera-preview');
+            const videoElement = document.getElementById('webcam-video');
+            const statusEl = document.getElementById('gesture-status');
+            const forceCloseBtn = document.getElementById('force-close-cam');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert("瀏覽器拒絕存取攝影機。\n\n請確認您的網站網址是以 https:// 開頭。");
+                return;
+            }
+
+            if (!isCameraActive) {
+                btn.textContent = "啟動中...";
+                preview.style.display = "block";
+                forceCloseBtn.style.display = "block";
+                statusEl.style.color = "#fff";
+                statusEl.textContent = "正在請求攝影機權限...";
+                
+                try {
+                    if (!hands) {
+                        statusEl.textContent = "正在載入 AI 模型...";
+                        if (typeof window.Hands === 'undefined') {
+                            throw new Error("AI 模組載入失敗 (網路問題?)");
+                        }
+                        
+                        hands = new window.Hands({locateFile: (file) => {
+                            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+                        }});
+                        hands.setOptions({
+                            maxNumHands: 1,
+                            modelComplexity: 1,
+                            minDetectionConfidence: 0.5,
+                            minTrackingConfidence: 0.5
+                        });
+                        hands.onResults(onHandsResults);
+                    }
+
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+                    videoElement.srcObject = stream;
+                    
+                    statusEl.textContent = "攝影機已啟動，偵測手部中...";
+
+                    cameraStream = new window.Camera(videoElement, {
+                        onFrame: async () => {
+                            await hands.send({image: videoElement});
+                        },
+                        width: 320,
+                        height: 240
+                    });
+                    cameraStream.start();
+
+                    isCameraActive = true;
+                    handControlsActive = true;
+                    btn.classList.add('active');
+                    btn.innerHTML = "關閉體感控制";
+
+                } catch (error) {
+                    console.error("Camera Error:", error);
+                    statusEl.style.color = "#ff5555";
+                    statusEl.textContent = "錯誤：無法開啟攝影機\n" + error.name + ": " + error.message;
+                    btn.innerHTML = "開啟失敗 (重試)";
+                    isCameraActive = false;
+                }
+            } else {
+                stopCamera();
+            }
+        }
+
+        function onHandsResults(results) {
+            const statusEl = document.getElementById('gesture-status');
+            
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                const wrist = landmarks[0];
+                const tips = [8, 12, 16, 20];
+                const mcps = [5, 9, 13, 17];
+                
+                let extendedFingers = 0;
+                for (let i = 0; i < tips.length; i++) {
+                    const tipDist = Math.hypot(landmarks[tips[i]].x - wrist.x, landmarks[tips[i]].y - wrist.y);
+                    const mcpDist = Math.hypot(landmarks[mcps[i]].x - wrist.x, landmarks[mcps[i]].y - wrist.y);
+                    if (tipDist > mcpDist * 1.3) extendedFingers++;
+                }
+
+                if (extendedFingers >= 3) {
+                    statusEl.textContent = "手掌張開 (爆炸)";
+                    statusEl.style.color = "#d4af37";
+                    triggerExplosion(true);
+                } else {
+                    statusEl.textContent = "握拳 (聚合)";
+                    statusEl.style.color = "#fff";
+                    triggerExplosion(false);
+                }
+
+                const handX = wrist.x;
+                if (handX < 0.35) {
+                    targetRotationSpeed = CONFIG.autoRotateSpeed + CONFIG.rotationSensitivity;
+                } else if (handX > 0.65) {
+                    targetRotationSpeed = -(CONFIG.autoRotateSpeed + CONFIG.rotationSensitivity);
+                } else {
+                    targetRotationSpeed = CONFIG.autoRotateSpeed;
+                }
+
+            } else {
+                statusEl.textContent = "未偵測到手部\n請將手掌放入鏡頭範圍";
+                statusEl.style.color = "#aaa";
+                if(isExploded) triggerExplosion(false);
+                targetRotationSpeed = CONFIG.autoRotateSpeed;
+            }
+        }
+
+        // --- GUI Logic ---
+        function setupGUI() {
+            const gui = new GUI({ title: '聖誕樹設定' });
+            
+            const folderVisuals = gui.addFolder('視覺與光影');
+            folderVisuals.add(CONFIG, 'bloomStrength', 0, 3).name('光暈強度').onChange(v => bloomPass.strength = v);
+            folderVisuals.add(CONFIG, 'exposure', 0.1, 3).name('曝光度').onChange(v => renderer.toneMappingExposure = v);
+
+            const folderPhysics = gui.addFolder('物理與互動');
+            folderPhysics.add(CONFIG, 'explosionForce', 0.1, 2.0).name('爆炸力道');
+            folderPhysics.add(CONFIG, 'returnSpeed', 0.01, 0.1).name('回歸速度');
+            folderPhysics.add(CONFIG, 'autoRotateSpeed', 0, 5).name('基礎旋轉速度');
+
+            const folderSnow = gui.addFolder('雪景設定');
+            folderSnow.add(CONFIG, 'snowCount', 0, 5000).step(100).name('雪花數量').onFinishChange(regenerateScene);
+            folderSnow.add(CONFIG, 'snowSpeed', 0, 0.2).name('下雪速度');
+
+            const folderStructure = gui.addFolder('聖誕樹結構');
+            folderStructure.add(CONFIG, 'treeHeight', 5, 20).step(1).name('樹高').onChange(regenerateScene);
+            folderStructure.add(CONFIG, 'orbCount', 500, 5000).step(100).name('彩球數量').onFinishChange(regenerateScene);
+            folderStructure.add(CONFIG, 'orbSize', 0.05, 0.4).step(0.01).name('彩球大小').onFinishChange(regenerateScene);
+            
+            gui.close();
+        }
+
+        // --- Scene Generation Wrapper ---
+        function regenerateScene() {
+            if(orbMesh) { scene.remove(orbMesh); orbMesh.geometry.dispose(); orbMesh.material.dispose(); }
+            if(diamondMesh) { scene.remove(diamondMesh); diamondMesh.geometry.dispose(); diamondMesh.material.dispose(); }
+            if(starMesh) { scene.remove(starMesh); starMesh.geometry.dispose(); starMesh.material.dispose(); }
+            if(snowMesh) { scene.remove(snowMesh); snowMesh.geometry.dispose(); snowMesh.material.dispose(); }
+            
+            orbs = [];
+            diamonds = [];
+            snowFlakes = [];
+            createOrbs();
+            createDiamonds();
+            createStar();
+            createSnow();
+        }
+
+        function createStar() {
+            const starShape = new THREE.Shape();
+            const points = 5;
+            const outerRadius = 0.8;
+            const innerRadius = 0.35; 
+            starShape.moveTo(0, outerRadius);
+            for (let i = 1; i < points * 2; i++) {
+                const r = (i % 2 === 1) ? innerRadius : outerRadius;
+                const a = (i / (points * 2)) * Math.PI * 2;
+                starShape.lineTo(Math.sin(a) * r, Math.cos(a) * r);
+            }
+            starShape.closePath();
+            const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.05, bevelSegments: 2 });
+            starGeo.center(); 
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x664400, roughness: 0.1, metalness: 1.0 }); 
+            starMesh = new THREE.Mesh(starGeo, starMat);
+            const starY = (CONFIG.treeHeight / 2) + 0.6;
+            starMesh.position.set(0, starY, 0);
+            starLight = new THREE.PointLight(0xffaa00, 40, 15);
+            starMesh.add(starLight);
+            scene.add(starMesh);
+        }
+
+        function createOrbs() {
+            const geometry = new THREE.SphereGeometry(CONFIG.orbSize, 16, 16);
+            const material = new THREE.MeshStandardMaterial({ roughness: 0.1, metalness: 0.6, envMapIntensity: 1.0 });
+            orbMesh = new THREE.InstancedMesh(geometry, material, CONFIG.orbCount);
+            const color = new THREE.Color();
+            for (let i = 0; i < CONFIG.orbCount; i++) {
+                const p = i / CONFIG.orbCount;
+                const { pos } = getTreePosition(p, CONFIG.treeHeight, CONFIG.treeRadius);
+                const rand = Math.random();
+                let hex;
+                if (rand > 0.90) hex = PALETTE[3]; 
+                else if (rand > 0.70) hex = PALETTE[2]; 
+                else if (rand > 0.40) hex = PALETTE[1]; 
+                else hex = PALETTE[0]; 
+                orbMesh.setColorAt(i, color.setHex(hex));
+                orbs.push({ target: pos, current: pos.clone(), velocity: getRandomVelocity(), speed: Math.random() * 0.02 + 0.02, noiseOffset: Math.random() * 100, phase: Math.random() * Math.PI * 2 });
+                dummy.position.copy(pos);
+                dummy.updateMatrix();
+                orbMesh.setMatrixAt(i, dummy.matrix);
+            }
+            scene.add(orbMesh);
+        }
+
+        function createDiamonds() {
+            if(CONFIG.diamondCount <= 0) return;
+            const geometry = new THREE.OctahedronGeometry(0.06, 0); 
+            const material = new THREE.MeshStandardMaterial({ roughness: 0.0, metalness: 1.0, emissive: 0x333333, color: 0xffffff });
+            diamondMesh = new THREE.InstancedMesh(geometry, material, CONFIG.diamondCount);
+            for (let i = 0; i < CONFIG.diamondCount; i++) {
+                const p = i / CONFIG.diamondCount;
+                const noisyP = Math.min(1, Math.max(0, p + (Math.random()-0.5)*0.1));
+                const { pos } = getTreePosition(noisyP, CONFIG.treeHeight, CONFIG.treeRadius * 1.2);
+                pos.x += (Math.random() - 0.5) * 1.0;
+                pos.z += (Math.random() - 0.5) * 1.0;
+                diamonds.push({ target: pos, current: pos.clone(), velocity: getRandomVelocity(), speed: Math.random() * 0.03 + 0.01, noiseOffset: Math.random() * 100 + 500, phase: Math.random() * Math.PI * 2 });
+                dummy.position.copy(pos);
+                dummy.updateMatrix();
+                diamondMesh.setMatrixAt(i, dummy.matrix);
+            }
+            scene.add(diamondMesh);
+        }
+
+        function createSnow() {
+            if(CONFIG.snowCount <= 0) return;
+            const geometry = new THREE.TetrahedronGeometry(0.04, 0);
+            const material = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x888888, roughness: 0.8, metalness: 0.1 });
+            snowMesh = new THREE.InstancedMesh(geometry, material, CONFIG.snowCount);
+            for (let i = 0; i < CONFIG.snowCount; i++) {
+                const range = 25;
+                const x = (Math.random() - 0.5) * range;
+                const y = (Math.random() - 0.5) * range + 5; 
+                const z = (Math.random() - 0.5) * range;
+                snowFlakes.push({ velocity: new THREE.Vector3((Math.random() - 0.5) * 0.02, -Math.random() * 0.05 - 0.02, (Math.random() - 0.5) * 0.02), drift: Math.random() * Math.PI * 2 });
+                dummy.position.set(x, y, z);
+                dummy.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                dummy.updateMatrix();
+                snowMesh.setMatrixAt(i, dummy.matrix);
+            }
+            scene.add(snowMesh);
+        }
+
+        function getTreePosition(p, h, r) {
+            const y = (p * h) - (h / 2);
+            const radius = (1 - Math.pow(p, 0.8)) * r; 
+            const angle = p * 65 + (Math.random() * 0.2); 
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            return { pos: new THREE.Vector3(x, y, z) };
+        }
+
+        function getRandomVelocity() {
+            return new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.015;
+            controls.update();
+            
+            if (handControlsActive) {
+                controls.autoRotateSpeed += (targetRotationSpeed - controls.autoRotateSpeed) * 0.1;
+                if(isExploded) {
+                     scene.rotation.y += targetRotationSpeed * 0.01;
+                }
+            }
+
+            updateParticles(orbMesh, orbs, 1.0);
+            updateParticles(diamondMesh, diamonds, 1.5);
+            updateSnow();
+            animateStar();
+            composer.render();
+        }
+
+        function updateSnow() {
+            if(!snowMesh) return;
+            for(let i = 0; i < snowFlakes.length; i++) {
+                const s = snowFlakes[i];
+                snowMesh.getMatrixAt(i, dummy.matrix);
+                dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale);
+                dummy.position.y -= CONFIG.snowSpeed * (1 + Math.sin(time + s.drift)*0.3); 
+                dummy.position.x += Math.sin(time * 0.5 + s.drift) * 0.02; 
+                dummy.position.z += Math.cos(time * 0.3 + s.drift) * 0.02; 
+                dummy.rotation.x += 0.02;
+                dummy.rotation.y += 0.01;
+                if (dummy.position.y < -12) {
+                    dummy.position.y = 15;
+                    dummy.position.x = (Math.random() - 0.5) * 25;
+                    dummy.position.z = (Math.random() - 0.5) * 25;
+                }
+                dummy.updateMatrix();
+                snowMesh.setMatrixAt(i, dummy.matrix);
+            }
+            snowMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        function animateStar() {
+            if(!starMesh) return;
+            const starY = (CONFIG.treeHeight / 2) + 0.6;
+            const targetPos = new THREE.Vector3(0, starY, 0);
+            if (isExploded) {
+                starMesh.position.y += Math.sin(time) * 0.02;
+                starMesh.rotation.y += 0.05;
+                starMesh.rotation.z += 0.02;
+            } else {
+                starMesh.position.lerp(targetPos, 0.05);
+                starMesh.rotation.y = time * 0.5;
+                starMesh.rotation.z = Math.sin(time * 2) * 0.05; 
+            }
+            starLight.intensity = 40 + Math.sin(time * 3) * 10;
+        }
+
+        function updateParticles(mesh, data, scaleMult) {
+            if(!mesh) return;
+            for (let i = 0; i < data.length; i++) {
+                const p = data[i];
+                if (isExploded) {
+                    const noiseX = Math.sin(time + p.noiseOffset) * 0.08;
+                    const noiseY = Math.cos(time + p.noiseOffset * 0.5) * 0.08;
+                    const noiseZ = Math.sin(time * 0.8 + p.noiseOffset) * 0.08;
+                    p.current.x += p.velocity.x * CONFIG.explosionForce + noiseX;
+                    p.current.y += p.velocity.y * CONFIG.explosionForce + noiseY;
+                    p.current.z += p.velocity.z * CONFIG.explosionForce + noiseZ;
+                    dummy.rotation.set(time + p.phase, time + p.phase, 0);
+                } else {
+                    const waveY = Math.sin(time * 1.5 + p.current.x * 0.5) * 0.1;
+                    const targetWithWaveY = p.target.y + waveY;
+                    p.current.x += (p.target.x - p.current.x) * (CONFIG.returnSpeed * p.speed * 50); 
+                    p.current.y += (targetWithWaveY - p.current.y) * (CONFIG.returnSpeed * p.speed * 50);
+                    p.current.z += (p.target.z - p.current.z) * (CONFIG.returnSpeed * p.speed * 50);
+                    dummy.rotation.set(0, 0, 0);
+                }
+                dummy.position.copy(p.current);
+                const scale = 1 + Math.sin(time * 3 + p.phase) * 0.3 * scaleMult;
+                dummy.scale.set(scale, scale, scale);
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+
+    </script>
+</body>
+</html>
